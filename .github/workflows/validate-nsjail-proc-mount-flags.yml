@@ -1,0 +1,30 @@
+name: validate-nsjail-proc-mount-flags
+
+on:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libprotobuf-dev protobuf-compiler libnl-route-3-dev autoconf bison flex libtool git
+      - name: Build nsjail
+        run: make -j"$(nproc)" nsjail
+      - name: Validate explicit procfs mount restrictions
+        run: |
+          set +e
+          sudo sh tests/proc_mount_flags_test.sh ./nsjail
+          rc=$?
+          set -e
+          echo "test_script_rc=$rc"
+          if grep -q 'fstype() == "proc"' mnt_legacy.cc && grep -q 'fstype() == "proc"' mnt_newapi.cc; then
+            test "$rc" -eq 0
+          else
+            test "$rc" -eq 1
+          fi
